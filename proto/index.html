@@ -1033,6 +1033,6 @@ enter.restock=()=>{if(params.has('cart')&&!inCart.length){inCart=['milk','eggs',
 /* start */
 fillImgs();fillShared();mountFaces();
 let PAIRED=false;try{PAIRED=localStorage.getItem('dijo_paired')==='1'}catch(_){}
-const first=params.get('s')||((EMBED||PAIRED)?'home':'pair');
+const first=params.get('s')||((PAIRED&&!EMBED)?'home':'pair');
 Promise.all([fontsReady,imgsReady]).then(()=>{go(ORDER.includes(first)?first:'pair');setTimeout(()=>document.body.dataset.ready=1,400)});
 </script>
