@@ -369,7 +369,7 @@ const BX = {
   grille: new THREE.MeshStandardMaterial({color:0x8b8f96, roughness:0.5, metalness:0.4}),
   led: new THREE.MeshStandardMaterial({color:0xffffff, emissive:0x8fd1ff, emissiveIntensity:0})
 };
-const BOXW = 0.34, BOXH = 0.12, BOXD = 0.24, BT = 0.004;
+const BOXW = 0.34, BOXH = 0.25, BOXD = 0.24, BT = 0.004;
 const dbox = new THREE.Group(); dbox.userData.part = 'box';
 dbox.position.set(KX0+0.56,KH+0.03,wallZ+0.27); dbox.rotation.y = -0.12; kitchen.add(dbox);
 // walls and floor of the box: kraft outside, pale board inside
@@ -380,14 +380,14 @@ kp(BOXW,BOXH,BT,0,BOXH/2,-BOXD/2+BT/2).material = [BX.kraft,BX.kraft,BX.kraft,BX
 kp(BT,BOXH,BOXD,-BOXW/2+BT/2,BOXH/2,0).material = [BX.inside,BX.kraft,BX.kraft,BX.kraft,BX.kraft,BX.kraft];
 kp(BT,BOXH,BOXD,BOXW/2-BT/2,BOXH/2,0).material = [BX.kraft,BX.inside,BX.kraft,BX.kraft,BX.kraft,BX.kraft];
 // pulp tray the devices sit in
-mesh(box(BOXW-2*BT,0.066,BOXD-2*BT),BX.inside,0,0.033+BT,0,dbox);
+mesh(box(BOXW-2*BT,0.02,BOXD-2*BT),BX.inside,0,0.01+BT,0,dbox);
 // lid, hinged on the back edge, with a tuck lip at the front
 const lid = new THREE.Group(); lid.position.set(0,BOXH,-BOXD/2); dbox.add(lid);
 mesh(box(BOXW+0.004,BT,BOXD+0.002),[BX.kraft,BX.kraft,BX.kraft,BX.inside,BX.kraft,BX.kraft],0,BT/2,BOXD/2,lid);
 mesh(box(BOXW+0.004,0.03,BT),[BX.kraft,BX.kraft,BX.kraft,BX.kraft,BX.kraft,BX.inside],0,-0.013,BOXD+0.001,lid);
 
 // stand-in devices until the real e-nose model arrives
-const devices = new THREE.Group(); devices.position.y = 0.07+BT; dbox.add(devices);
+const devices = new THREE.Group(); devices.position.y = 0.024+BT; dbox.add(devices);
 const enose = new THREE.Group(); enose.position.set(-0.085,0,0.0); devices.add(enose);   // filled with the real e-nose model once it loads
 function insoFace(core='#3b78de'){
   const c = document.createElement('canvas'); c.width = c.height = 512;
@@ -405,14 +405,32 @@ function insoFace(core='#3b78de'){
   for(const x of [222,290]){ g.beginPath(); g.ellipse(x,236,11,15,0,0,Math.PI*2); g.fill(); }
   const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t;
 }
-const hub = new THREE.Group(); hub.position.set(0.075,0,0.0); devices.add(hub);
+// the dijo hub: a tilted lavender disc with a small round screen in a mint bezel, on a mint base (3D-printed look)
+function layers(){
+  const c = document.createElement('canvas'); c.width = 8; c.height = 256;
+  const g = c.getContext('2d');
+  for(let y=0;y<256;y++){ const v = 128+(y%3===0?-40:(y%3===1?20:10)); g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(0,y,8,1); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1,6); return t;
+}
+const pla = (hex,rep=6)=>{ const b = layers(); b.repeat.set(1,rep); return new THREE.MeshStandardMaterial({color:new THREE.Color(hex).convertSRGBToLinear(), roughness:0.72, bumpMap:b, bumpScale:0.00025}); };
+const HUB = { face:pla(0xb9b2ea,20), mint:pla(0xc4ead6,4), base:pla(0xa9e1da,10) };
+const hub = new THREE.Group(); hub.position.set(0.07,0,0.01); devices.add(hub);
 const screenM = new THREE.MeshBasicMaterial({map:insoFace(), color:0x000000, toneMapped:false});
+const HR = 0.086, HT = 0.016, TILT = 0.36;
 {
-  mesh(new THREE.CylinderGeometry(0.068,0.07,0.04,64),BX.shell,0,0.02,0,hub);
-  const glass = mesh(new THREE.CylinderGeometry(0.056,0.056,0.003,64),BX.dark,0,0.0405,0,hub,false);
-  const scr = new THREE.Mesh(new THREE.CircleGeometry(0.052,64),screenM); scr.rotation.x = -Math.PI/2; scr.position.y = 0.0425; hub.add(scr);
-  const knob = mesh(new THREE.CylinderGeometry(0.016,0.016,0.014,40),M.steelDark,0.06,0.02,0.04,hub);
-  knob.rotation.z = Math.PI/2; knob.rotation.y = -0.6;
+  mesh(new THREE.CylinderGeometry(0.045,0.046,0.05,72),HUB.base,0,0.025,-0.004,hub);
+  const head = new THREE.Group(); head.position.set(0,0.052+HR*Math.cos(TILT),-0.012); head.rotation.x = -TILT; hub.add(head);
+  const disc = new THREE.Shape(); disc.absarc(0,0,HR-0.004,0,Math.PI*2,false);
+  const dg = new THREE.ExtrudeGeometry(disc,{depth:HT-0.008, bevelEnabled:true, bevelThickness:0.004, bevelSize:0.004, bevelSegments:5, curveSegments:96});
+  dg.translate(0,0,-(HT-0.008)/2);
+  mesh(dg,HUB.face,0,0,0,head);
+  const ring = new THREE.Shape(); ring.absarc(0,0,0.0245,0,Math.PI*2,false);
+  const hole = new THREE.Path(); hole.absarc(0,0,0.0172,0,Math.PI*2,true); ring.holes.push(hole);
+  const rg = new THREE.ExtrudeGeometry(ring,{depth:0.0015, bevelEnabled:true, bevelThickness:0.001, bevelSize:0.0008, bevelSegments:3, curveSegments:72});
+  const sy0 = 0.006;
+  mesh(rg,HUB.mint,0,sy0,HT/2,head);
+  const well = new THREE.Mesh(new THREE.CircleGeometry(0.0172,72),BX.dark); well.position.set(0,sy0,HT/2+0.0004); head.add(well);
+  const scr = new THREE.Mesh(new THREE.CircleGeometry(0.0162,72),screenM); scr.position.set(0,sy0,HT/2+0.0008); head.add(scr);
 }
 // soft glow that tells people where to tap
 function glowTex(){
@@ -426,7 +444,13 @@ const glowMat = new THREE.MeshBasicMaterial({map:glowTex(), transparent:true, de
 const boxGlow = new THREE.Mesh(new THREE.PlaneGeometry(0.62,0.48),glowMat);
 boxGlow.rotation.x = -Math.PI/2; boxGlow.position.set(0,0.002,0); dbox.add(boxGlow);
 const devGlowMat = glowMat.clone();
-const devGlow = [enose,hub].map(d=>{ const m = new THREE.Mesh(new THREE.PlaneGeometry(0.2,0.2),devGlowMat); m.rotation.x = -Math.PI/2; m.position.y = -0.002; d.add(m); return m; });
+const devGlow = [0.2,0.3].map(sz=>{ const m = new THREE.Mesh(new THREE.PlaneGeometry(sz,sz),devGlowMat); m.rotation.x = -Math.PI/2; m.position.y = 0.002; dbox.add(m); return m; });
+// where each device travels when the box opens: out of the tray, onto the counter in front of the box
+const DEV_Y = 0.024+BT;
+const PATH = [
+  {o:enose, a:new THREE.Vector3(-0.085,0,0), b:new THREE.Vector3(-0.1,-DEV_Y,BOXD/2+0.085), stand:true},
+  {o:hub,   a:new THREE.Vector3(0.07,0,0.01), b:new THREE.Vector3(0.11,-DEV_Y,BOXD/2+0.12), stand:false}
+];
 
 // ---------- French doors ----------
 const DH = H-MID-0.005, DW = HALF-0.004;
@@ -912,7 +936,13 @@ function tick(){
   state.box = ease(state.box,state.boxT,dt,2.2);
   const b = state.box, lidP = Math.min(b/0.7,1), rise = Math.max((b-0.45)/0.55,0);
   lid.rotation.x = -2.15*(lidP<1 ? lidP*lidP*(3-2*lidP) : 1);
-  devices.position.y = 0.07+BT + rise*0.05;
+  const q = rise*rise*(3-2*rise);
+  PATH.forEach((d,i)=>{
+    d.o.position.lerpVectors(d.a,d.b,q);
+    d.o.position.y += Math.sin(Math.PI*q)*0.3;               // lift out over the rim, then set down
+    if(d.stand){ d.o.rotation.x = q*Math.PI/2; d.o.position.y += q*0.025; }
+    devGlow[i].position.set(d.o.position.x,0.002,d.o.position.z+(d.stand?0:0));
+  });
   const pulse = 0.5+0.5*Math.sin(t*2.4);
   glowMat.opacity = state.boxT ? Math.max(0,glowMat.opacity-dt*1.5) : 0.25+0.45*pulse;
   devGlowMat.opacity = rise>0.95 ? 0.2+0.4*pulse : 0;
