@@ -932,7 +932,7 @@ function pick(e){
   const r = renderer.domElement.getBoundingClientRect();
   ptr.set((e.clientX-r.left)/r.width*2-1, -(e.clientY-r.top)/r.height*2+1);
   ray.setFromCamera(ptr,camera);
-  const hit = ray.intersectObjects([dbox,L.g,R.g,drawer],true)[0];
+  const hit = ray.intersectObjects([dbox,hub,L.g,R.g,drawer],true)[0];
   let o = hit && hit.object;
   while(o && !o.userData.part) o = o.parent;
   return o ? o.userData.part : null;
@@ -1102,6 +1102,22 @@ function tick(){
       state.stage = 'hub'; state.stageT = 0; state.RT = 0; state.LT = 0;
       flyTo(new THREE.Vector3(-0.35,0.7,1).normalize().multiplyScalar(1.25).add(new THREE.Vector3(1.04,0.96,-0.15)), new THREE.Vector3(1.04,0.96,-0.15), 2.0);
     }
+  }
+  // back at the counter: the empty box closes, folds flat and is cleared away
+  if(state.stage==='hub' && state.stageT>2.2 && state.disp===undefined){
+    hub.userData.free = true; kitchen.attach(hub); kitchen.attach(devGlow[1]);
+    [BX.kraft,BX.inside].forEach(m=>{ m.transparent = true; });
+    state.disp = 0;
+  }
+  if(state.disp!==undefined && state.disp<1){
+    state.disp = Math.min(1,state.disp+dt/2.2);
+    const d = state.disp, sm = x=>{ x = Math.min(1,Math.max(0,x)); return x*x*(3-2*x); };
+    lid.rotation.x = -2.15*(1-sm(d/0.3));
+    dbox.scale.set(1-0.15*sm((d-0.3)/0.3), 1-0.96*sm((d-0.3)/0.3), 1-0.15*sm((d-0.3)/0.3));
+    dbox.position.x = KX0+0.56 + 0.7*sm((d-0.6)/0.4);
+    const o = 1-sm((d-0.6)/0.4);
+    BX.kraft.opacity = o; BX.inside.opacity = o; glowMat.opacity = 0;
+    if(d>=1) dbox.visible = false;
   }
   if(fly){
     fly.k = Math.min(1,fly.k+dt/fly.dur);
