@@ -418,7 +418,7 @@ function layers(){
 }
 const pla = (hex,rep=6)=>{ const b = layers(); b.repeat.set(1,rep); return new THREE.MeshStandardMaterial({color:new THREE.Color(hex).convertSRGBToLinear(), roughness:0.72, bumpMap:b, bumpScale:0.00025}); };
 const HUB = { face:pla(0xb9b2ea,20), mint:pla(0xc4ead6,4), base:pla(0xa9e1da,10) };
-const hub = new THREE.Group(); hub.position.set(0.06,0,0.01); devices.add(hub);
+const hub = new THREE.Group(); hub.position.set(0.07,0,0.01); devices.add(hub);
 const screenM = new THREE.MeshBasicMaterial({map:insoFace(), color:0x000000, toneMapped:false});
 // the hub's 3D model (from dijo_hub.blend) is loaded further down, once the loader exists
 // soft glow that tells people where to tap
@@ -439,7 +439,7 @@ const devGlow = [0.3,0.38].map(sz=>{ const m = new THREE.Mesh(new THREE.PlaneGeo
 const DEV_Y = 0.024+BT;
 const PATH = [
   {o:enose, a:new THREE.Vector3(-0.085,0,0), b:new THREE.Vector3(-0.1,-DEV_Y,BOXD/2+0.085), stand:true},
-  {o:hub,   a:new THREE.Vector3(0.06,0,0.01), b:new THREE.Vector3(0.11,-DEV_Y,BOXD/2+0.12), stand:false}
+  {o:hub,   a:new THREE.Vector3(0.07,0,0.01), b:new THREE.Vector3(0.11,-DEV_Y,BOXD/2+0.12), stand:false}
 ];
 
 // ---------- French doors ----------
@@ -867,15 +867,26 @@ getG('enose').then(root=>{
   lie.position.set(-c.x,-bb.min.y,-c.z);
   enose.add(wrap);
 }).catch(()=>{});
-// the real dijo hub: tilted disc with a large round screen under cover glass, on the mint stand
-getG('hub').then(root=>{
-  const src = root.getObjectByName('hub_assembly'); if(!src) return;
-  const o = src.clone(true); o.position.set(0,0,0); o.quaternion.identity();
+// the counter display (from home_view.blend): square aluminium screen on a perforated dome base
+getG('homeview').then(root=>{
+  const o = root.clone(true); o.position.set(0,0,0); o.quaternion.identity();
   o.traverse(m=>{
     if(!m.isMesh) return;
     m.castShadow = true; m.receiveShadow = true;
-    if(m.name==='screen'){ m.material = screenM; screenM.map.center.set(0.5,0.5); screenM.map.rotation = Math.PI; }
-    if(m.name==='cover_glass'){ m.material = m.material.clone(); m.material.transmission = 0; m.material.transparent = true; m.material.opacity = 0.12; m.material.depthWrite = false; m.renderOrder = 4; }
+    if(m.name==='CoverGlass'){
+      // the glass has no UVs: map the screen image flat across its face
+      const g = m.geometry; g.computeBoundingBox();
+      const bb = g.boundingBox, size = bb.getSize(new THREE.Vector3());
+      const ax = ['x','y','z'].sort((a,b)=>size[b]-size[a]);   // two largest axes span the screen
+      const pos = g.attributes.position, uv = new Float32Array(pos.count*2);
+      for(let i=0;i<pos.count;i++){
+        const v = {x:pos.getX(i), y:pos.getY(i), z:pos.getZ(i)};
+        uv[i*2] = (v[ax[0]]-bb.min[ax[0]])/size[ax[0]];
+        uv[i*2+1] = (v[ax[1]]-bb.min[ax[1]])/size[ax[1]];
+      }
+      g.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+      m.material = screenM;
+    }
   });
   const wrap = new THREE.Group(); wrap.add(o);
   const bb = new THREE.Box3().setFromObject(wrap), c = bb.getCenter(new THREE.Vector3());
