@@ -15,7 +15,7 @@
 html,body{margin:0;height:100%;background:#ece8e1;overflow:hidden}
 canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
 canvas:active{cursor:grabbing}
-.proto{position:fixed;inset:0;width:100%;height:100%;border:0;opacity:0;transition:opacity .5s ease;z-index:1000;background:#E9EEF5;pointer-events:none;visibility:hidden}
+.proto{position:fixed;inset:0;width:100%;height:100%;border:0;opacity:0;transition:opacity .5s ease;z-index:1000;background:#000;pointer-events:none;visibility:hidden}
 .proto.on{opacity:1;pointer-events:auto;visibility:visible}
 .xbtn{position:fixed;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));width:44px;height:44px;border-radius:50%;border:0;padding:0;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.78);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 4px 14px rgba(0,0,0,.12);z-index:1001;opacity:0;pointer-events:none;transition:opacity .35s;cursor:pointer}
 .xbtn.on{opacity:1;pointer-events:auto}
@@ -509,7 +509,8 @@ const SPOTS = [
   const face = new THREE.Group(); face.position.set(0,0.025,0.012); g.add(face);
   const gl = new THREE.Mesh(new THREE.PlaneGeometry(0.085,0.085),spotGlowM); gl.renderOrder = 20; face.add(gl);
   const rg = new THREE.Mesh(new THREE.CircleGeometry(0.0145,48),spotRingM); rg.position.z = 0.0005; rg.renderOrder = 21; face.add(rg);
-  const hit = new THREE.Mesh(new THREE.PlaneGeometry(0.16,0.1),new THREE.MeshBasicMaterial({visible:false})); hit.position.set(0,0.025,0.003); g.add(hit);
+  // generous round tap target that always faces the viewer, so the ceiling spot is as easy to hit as the door ones
+  const hit = new THREE.Mesh(new THREE.CircleGeometry(0.06,24),new THREE.MeshBasicMaterial({visible:false})); face.add(hit);
   const mount = new THREE.Group(); mount.position.copy(d.pos); mount.rotation.set(d.rx||0,d.ry,0); d.parent.add(mount);
   return {g, face, halo:gl, ring:rg, mount};
 });
@@ -1000,6 +1001,11 @@ function pick(e){
   const r = renderer.domElement.getBoundingClientRect();
   ptr.set((e.clientX-r.left)/r.width*2-1, -(e.clientY-r.top)/r.height*2+1);
   ray.setFromCamera(ptr,camera);
+  // spots draw on top of everything, so they win over whatever sits in front of them
+  if(state.stage==='install'){
+    const sh = ray.intersectObjects(SPOTS.map(sp=>sp.face),true)[0];
+    if(sh){ let o = sh.object; while(o && !o.userData.part) o = o.parent; if(o) return o.userData.part; }
+  }
   const hit = ray.intersectObjects([dbox,hub,L.g,R.g,drawer],true)[0];
   let o = hit && hit.object;
   while(o && !o.userData.part) o = o.parent;
