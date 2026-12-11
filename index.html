@@ -426,8 +426,22 @@ const pla = (hex,rep=6)=>{ const b = layers(); b.repeat.set(1,rep); return new T
 const HUB = { face:pla(0xb9b2ea,20), mint:pla(0xc4ead6,4), base:pla(0xa9e1da,10) };
 const hub = new THREE.Group(); hub.position.set(0.07,0,0.01); devices.add(hub);
 // the hub's screen shows the dijo Home screen (hub_screen_home.png)
-const homeTex = new THREE.TextureLoader().load('hub_screen_home.png');
+// drawn like a real display: black glass, with the wallpaper inset as a rounded panel
+const homeCanvas = document.createElement('canvas'); homeCanvas.width = homeCanvas.height = 2048;
+const homeTex = new THREE.CanvasTexture(homeCanvas);
 homeTex.encoding = THREE.sRGBEncoding; homeTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+{
+  const g = homeCanvas.getContext('2d'), S = 2048, m = S*0.066, r = S*0.105, w = S-2*m;
+  g.fillStyle = '#000'; g.fillRect(0,0,S,S);
+  const img = new Image();
+  img.onload = ()=>{
+    g.save(); g.beginPath();
+    g.moveTo(m+r,m); g.arcTo(m+w,m,m+w,m+w,r); g.arcTo(m+w,m+w,m,m+w,r); g.arcTo(m,m+w,m,m,r); g.arcTo(m,m,m+w,m,r); g.closePath();
+    g.clip(); g.drawImage(img,m,m,w,w); g.restore();
+    homeTex.needsUpdate = true;
+  };
+  img.src = 'hub_screen_home.png';
+}
 const screenM = new THREE.MeshBasicMaterial({map:homeTex, color:0x000000, toneMapped:false});
 let hubScreen = null;
 // the hub's 3D model (from dijo_hub.blend) is loaded further down, once the loader exists
@@ -1167,7 +1181,9 @@ function tick(){
   const pulse = 0.5+0.5*Math.sin(t*2.4);
   glowMat.opacity = state.boxT ? Math.max(0,glowMat.opacity-dt*1.5) : 0.25+0.45*pulse;
   if(state.stage==='box' && rise>0.98) state.stage = 'pick';
-  screenM.color.setScalar(Math.min(1,Math.max(0,(state.box-0.5)*2.5)));
+  // the screen stays blank out of the box and wakes once setup is done and people are back at the counter
+  state.scr = ease(state.scr||0, (state.stage==='hub'||zoomed) ? 1 : 0, dt, 2.5);
+  screenM.color.setScalar(state.scr);
   state.stageT += dt;
   devGlow[0].material.opacity = state.stage==='pick' ? 0.38+0.2*pulse : Math.max(0,devGlow[0].material.opacity-dt*2);
   devGlow[1].material.opacity = state.stage==='hub' ? 0.38+0.2*pulse : 0;
