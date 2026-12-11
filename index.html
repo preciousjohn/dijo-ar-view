@@ -444,7 +444,8 @@ const glowMat = new THREE.MeshBasicMaterial({map:glowTex(), transparent:true, de
 const boxGlow = new THREE.Mesh(new THREE.PlaneGeometry(0.62,0.48),glowMat);
 boxGlow.rotation.x = -Math.PI/2; boxGlow.position.set(0,0.002,0); dbox.add(boxGlow);
 const devGlowMat = glowMat.clone();
-const devGlow = [0.2,0.3].map(sz=>{ const m = new THREE.Mesh(new THREE.PlaneGeometry(sz,sz),devGlowMat.clone()); m.rotation.x = -Math.PI/2; m.position.y = 0.002; dbox.add(m); return m; });
+const devGlowBase = new THREE.MeshBasicMaterial({map:glowTex(), color:new THREE.Color(0xff8a2a).convertSRGBToLinear(), transparent:true, depthWrite:false, opacity:0, toneMapped:false});
+const devGlow = [0.24,0.32].map(sz=>{ const m = new THREE.Mesh(new THREE.PlaneGeometry(sz,sz),devGlowBase.clone()); m.rotation.x = -Math.PI/2; m.position.y = 0.002; dbox.add(m); return m; });
 // where each device travels when the box opens: out of the tray, onto the counter in front of the box
 const DEV_Y = 0.024+BT;
 const PATH = [
@@ -484,8 +485,8 @@ function haloTex(){
   g.fillStyle = gr; g.fillRect(0,0,256,256);
   const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t;
 }
-const spotGlowM = new THREE.MeshBasicMaterial({map:haloTex(), transparent:true, depthWrite:false, opacity:0, toneMapped:false, side:THREE.DoubleSide});
-const spotRingM = new THREE.MeshBasicMaterial({color:new THREE.Color(0x2160ff).convertSRGBToLinear(), transparent:true, depthWrite:false, opacity:0, toneMapped:false, side:THREE.DoubleSide});
+const spotGlowM = new THREE.MeshBasicMaterial({map:haloTex(), transparent:true, depthWrite:false, depthTest:false, opacity:0, toneMapped:false, side:THREE.DoubleSide});
+const spotRingM = new THREE.MeshBasicMaterial({color:new THREE.Color(0x2160ff).convertSRGBToLinear(), transparent:true, depthWrite:false, depthTest:false, opacity:0, toneMapped:false, side:THREE.DoubleSide});
 const SPOTS = [
   {parent:L.g, pos:new THREE.Vector3(L.cx,0.985,-0.05), ry:Math.PI},
   {parent:R.g, pos:new THREE.Vector3(R.cx,0.985,-0.05), ry:Math.PI},
@@ -493,8 +494,8 @@ const SPOTS = [
 ].map((d,i)=>{
   const g = new THREE.Group(); g.position.copy(d.pos); g.rotation.set(d.rx||0,d.ry,0); g.userData.part = 'spot'+i; d.parent.add(g);
   const face = new THREE.Group(); face.position.set(0,0.025,0.012); g.add(face);
-  const gl = new THREE.Mesh(new THREE.PlaneGeometry(0.085,0.085),spotGlowM); face.add(gl);
-  const rg = new THREE.Mesh(new THREE.CircleGeometry(0.0145,48),spotRingM); rg.position.z = 0.0005; face.add(rg);
+  const gl = new THREE.Mesh(new THREE.PlaneGeometry(0.085,0.085),spotGlowM); gl.renderOrder = 20; face.add(gl);
+  const rg = new THREE.Mesh(new THREE.CircleGeometry(0.0145,48),spotRingM); rg.position.z = 0.0005; rg.renderOrder = 21; face.add(rg);
   const hit = new THREE.Mesh(new THREE.PlaneGeometry(0.16,0.1),new THREE.MeshBasicMaterial({visible:false})); hit.position.set(0,0.025,0.003); g.add(hit);
   const mount = new THREE.Group(); mount.position.copy(d.pos); mount.rotation.set(d.rx||0,d.ry,0); d.parent.add(mount);
   return {g, face, halo:gl, ring:rg, mount};
@@ -1056,8 +1057,9 @@ function tick(){
   glowMat.opacity = state.boxT ? Math.max(0,glowMat.opacity-dt*1.5) : 0.25+0.45*pulse;
   if(state.stage==='box' && rise>0.98) state.stage = 'pick';
   state.stageT += dt;
-  devGlow[0].material.opacity = state.stage==='pick' ? 0.25+0.45*pulse : Math.max(0,devGlow[0].material.opacity-dt*2);
-  devGlow[1].material.opacity = state.stage==='hub' ? 0.25+0.45*pulse : 0;
+  devGlow[0].material.opacity = state.stage==='pick' ? 0.7+0.3*pulse : Math.max(0,devGlow[0].material.opacity-dt*2);
+  devGlow[1].material.opacity = state.stage==='hub' ? 0.7+0.3*pulse : 0;
+  devGlow.forEach(g=>g.scale.setScalar(1+0.12*pulse));
   // spot on the door shows once the door has swung open
   const spotOn = state.stage==='install' && state.R>0.85 && state.L>0.85;
   spotGlowM.opacity = spotOn ? 0.55+0.35*(1-pulse) : Math.max(0,spotGlowM.opacity-dt*2);
