@@ -1108,6 +1108,9 @@ function tick(){
     hub.userData.free = true; kitchen.attach(hub); kitchen.attach(devGlow[1]);
     [BX.kraft,BX.inside].forEach(m=>{ m.transparent = true; });
     state.disp = 0;
+    // once the box is gone the hub settles back where the box stood, away from the counter's edge
+    state.hubFrom = hub.position.clone();
+    state.hubTo = new THREE.Vector3(KX0+0.62, hub.position.y, wallZ+0.27);
   }
   if(state.disp!==undefined && state.disp<1){
     state.disp = Math.min(1,state.disp+dt/2.2);
@@ -1117,7 +1120,14 @@ function tick(){
     dbox.position.x = KX0+0.56 + 0.7*sm((d-0.6)/0.4);
     const o = 1-sm((d-0.6)/0.4);
     BX.kraft.opacity = o; BX.inside.opacity = o; glowMat.opacity = 0;
-    if(d>=1) dbox.visible = false;
+    const hm = sm((d-0.7)/0.3);
+    hub.position.lerpVectors(state.hubFrom,state.hubTo,hm);
+    devGlow[1].position.set(hub.position.x,devGlow[1].position.y,hub.position.z);
+    if(d>=1){
+      dbox.visible = false;
+      const tgt = new THREE.Vector3(state.hubTo.x,KH+0.12,state.hubTo.z);
+      flyTo(new THREE.Vector3(-0.3,0.55,1).normalize().multiplyScalar(0.95).add(tgt), tgt, 1.6);
+    }
   }
   if(fly){
     fly.k = Math.min(1,fly.k+dt/fly.dur);
